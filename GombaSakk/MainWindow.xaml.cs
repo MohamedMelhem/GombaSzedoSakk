@@ -38,7 +38,7 @@ namespace SakkGombas
 					b.Click += Mezo_Click;
 					b.Background = (x + y) % 2 == 0 ? Brushes.White : Brushes.Black;
 					tabla[x, y] = b;
-					Tabla.Children.Add(b);
+					Tabla.Children.Add(b); 
 				}
 			}
 		}
