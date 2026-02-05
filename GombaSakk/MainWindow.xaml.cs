@@ -12,10 +12,10 @@ namespace SakkGombas
 		const int MERET = 8;
 		Button[,] tabla = new Button[MERET, MERET];
 
-		Point babu;                 // figura pozicioja
-		List<Point> gombak = new List<Point>();
+		PointInt babu;
+		List<PointInt> gombak = new List<PointInt>();
 		int lepesSzam = 0;
-		int szint = 1;              // 1: Bastya, 2: Huszar, 3: Vezer
+		int szint = 1;               // 1: Bástya, 2: Huszár, 3: Vezér
 
 		Random rnd = new Random();
 
@@ -34,44 +34,91 @@ namespace SakkGombas
 				for (int x = 0; x < MERET; x++)
 				{
 					Button b = new Button();
-					b.Tag = new Point(x, y);
+					b.Tag = new PointInt(x, y);
 					b.Click += Mezo_Click;
-					b.Background = (x + y) % 2 == 0 ? Brushes.White : Brushes.Black;
+					b.Background = (x + y) % 2 == 0 ? Brushes.White : Brushes.Gray;
 					tabla[x, y] = b;
-					Tabla.Children.Add(b); 
+					Tabla.Children.Add(b);
 				}
 			}
 		}
 
 		void UjJatek()
 		{
-			// figura
-			babu = new Point(rnd.Next(MERET), rnd.Next(MERET));
-
-			// 5 gomba, nem lehet egy mezőn se a figura
+			babu = new PointInt(rnd.Next(MERET), rnd.Next(MERET));
 			gombak.Clear();
-			while (gombak.Count < 5)
+
+			PointInt aktualis = babu;
+			for (int i = 0; i < 5; i++)
 			{
-				Point g = new Point(rnd.Next(MERET), rnd.Next(MERET));
-				if (!gombak.Contains(g) && g != babu)
-					gombak.Add(g);
+				PointInt kovetkezo;
+				int tries = 0;
+				do
+				{
+					tries++;
+					if (szint == 1) // Bástya
+					{
+						int x = aktualis.X;
+						int y = aktualis.Y;
+						if (rnd.Next(2) == 0) y = rnd.Next(MERET);
+						else x = rnd.Next(MERET);
+						kovetkezo = new PointInt(x, y);
+					}
+					else if (szint == 2) // Huszár
+					{
+						int[] dx = { 2, 1, -1, -2, -2, -1, 1, 2 };
+						int[] dy = { 1, 2, 2, 1, -1, -2, -2, -1 };
+						int idx = rnd.Next(8);
+						kovetkezo = new PointInt(aktualis.X + dx[idx], aktualis.Y + dy[idx]);
+					}
+					else // Vezer
+					{
+						int x = aktualis.X;
+						int y = aktualis.Y;
+						int irany = rnd.Next(3); // 0: sor, 1: oszlop, 2: atlo
+						if (irany == 0) y = rnd.Next(MERET);
+						else if (irany == 1) x = rnd.Next(MERET);
+						else
+						{
+							int d = rnd.Next(1, MERET);
+							if (rnd.Next(2) == 0)
+							{
+								x = (aktualis.X + d) % MERET;
+								y = (aktualis.Y + d) % MERET;
+							}
+							else
+							{
+								x = (aktualis.X + d) % MERET;
+								y = (aktualis.Y - d + MERET) % MERET;
+							}
+						}
+						kovetkezo = new PointInt(x, y);
+					}
+				} while (gombak.Contains(kovetkezo) || !BenneVanTabla(kovetkezo));
+
+				gombak.Add(kovetkezo);
+				aktualis = kovetkezo;
 			}
 
 			lepesSzam = 0;
 			Frissit();
 		}
 
+		bool BenneVanTabla(PointInt p)
+		{
+			return p.X >= 0 && p.X < MERET && p.Y >= 0 && p.Y < MERET;
+		}
+
 		void Mezo_Click(object sender, RoutedEventArgs e)
 		{
 			Button b = sender as Button;
-			Point cel = (Point)b.Tag;
+			PointInt cel = (PointInt)b.Tag;
 
 			if (SzabalyosLepes(cel))
 			{
 				babu = cel;
 				lepesSzam++;
 
-				// Ha a babu a gombára lép
 				for (int i = gombak.Count - 1; i >= 0; i--)
 				{
 					if (gombak[i] == babu)
@@ -85,31 +132,24 @@ namespace SakkGombas
 				{
 					MessageBox.Show($"Szint {szint} vege! Lepesek: {lepesSzam}");
 					szint++;
-					if (szint > 3) szint = 1; // vissza az 1. szintre
+					if (szint > 3) szint = 1;
 					UjJatek();
 				}
-				else
-				{
-					Frissit();
-				}
+				else Frissit();
 			}
 		}
 
-		bool SzabalyosLepes(Point cel)
+		bool SzabalyosLepes(PointInt cel)
 		{
-			int dx = (int)Math.Abs(cel.X - babu.X);
-			int dy = (int)Math.Abs(cel.Y - babu.Y);
+			int dx = Math.Abs(cel.X - babu.X);
+			int dy = Math.Abs(cel.Y - babu.Y);
 
 			switch (szint)
 			{
-				case 1: // Bastya
-					return cel.X == babu.X || cel.Y == babu.Y;
-				case 2: // Huszar
-					return (dx == 2 && dy == 1) || (dx == 1 && dy == 2);
-				case 3: // Vezer
-					return (cel.X == babu.X || cel.Y == babu.Y || dx == dy);
-				default:
-					return false;
+				case 1: return cel.X == babu.X || cel.Y == babu.Y;                 // Bástya
+				case 2: return (dx == 2 && dy == 1) || (dx == 1 && dy == 2);     // Huszár
+				case 3: return (cel.X == babu.X || cel.Y == babu.Y || dx == dy); // Vezer
+				default: return false;
 			}
 		}
 
@@ -124,21 +164,15 @@ namespace SakkGombas
 				}
 			}
 
-			// figura kep szint szerint
 			string kepnev = szint == 1 ? "feher.png" :
 							szint == 2 ? "lovacska.png" :
 										 "vezer.png";
 
-			Button babuGomb = tabla[(int)babu.X, (int)babu.Y];
-			babuGomb.Content = Kep("Images/" + kepnev);
+			tabla[babu.X, babu.Y].Content = Kep("Images/" + kepnev);
 
-			// gombak
-			foreach (Point g in gombak)
-			{
-				tabla[(int)g.X, (int)g.Y].Content = Kep("Images/gomba.png");
-			}
+			foreach (PointInt g in gombak)
+				tabla[g.X, g.Y].Content = Kep("Images/gomba.png");
 
-			// info szoveg
 			InfoSzoveg.Text = $"Szint: {szint} | Lepesek: {lepesSzam} | Megmaradt gombak: {gombak.Count}/5";
 		}
 
